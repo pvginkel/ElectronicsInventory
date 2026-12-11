@@ -288,7 +288,7 @@ test.describe('Role gating — reader role', () => {
 
   // -- Shopping list detail ------------------------------------------------
 
-  test('shopping list detail: hides Edit List, Delete List, add-part, skeleton column, and card delete', async ({
+  test('shopping list detail: hides Complete List, Edit List, Delete List, add-part, skeleton column, and card delete', async ({
     page,
     shoppingLists,
   }) => {
@@ -299,6 +299,7 @@ test.describe('Role gating — reader role', () => {
     await expect(shoppingLists.detailLayout).toBeVisible();
 
     // Editor-only header buttons hidden
+    await expect(page.getByTestId('shopping-lists.detail.header.mark-done')).not.toBeVisible();
     await expect(page.getByTestId('shopping-lists.detail.header.edit')).not.toBeVisible();
     await expect(page.getByTestId('shopping-lists.detail.header.delete')).not.toBeVisible();
 
@@ -518,12 +519,13 @@ test.describe('Role gating — editor role', () => {
 
   // -- Shopping list detail ------------------------------------------------
 
-  test('shopping list detail: shows Edit List, Delete List, add-part, skeleton column, and card delete', async ({
+  test('shopping list detail: shows Complete List, Edit List, Delete List, add-part, skeleton column, and card delete', async ({
     page,
     shoppingLists,
   }) => {
     await shoppingLists.goto(`/shopping-lists/${seed.shoppingList.id}`);
     await waitForListLoading(page, 'shoppingLists.kanban', 'ready');
+    await expect(page.getByTestId('shopping-lists.detail.header.mark-done')).toBeVisible();
     await expect(page.getByTestId('shopping-lists.detail.header.edit')).toBeVisible();
     await expect(page.getByTestId('shopping-lists.detail.header.delete')).toBeVisible();
     await expect(page.getByTestId('shopping-lists.kanban.board')).toBeVisible();

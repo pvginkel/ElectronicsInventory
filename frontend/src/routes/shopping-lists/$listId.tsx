@@ -143,9 +143,13 @@ function ShoppingListDetailRoute() {
     clearOrdered: boolean;
   }>>([]);
 
+  // Marking done keeps the user on the board; the status mutation updates the
+  // cached detail so the page re-renders as completed and read-only.
   const {
+    confirmArchive: confirmMarkDone,
     dialog: markDoneDialog,
-  } = useListArchiveConfirm({ dialogTestId: 'shopping-lists.ready.archive-dialog' });
+    isArchiving: isMarkingDone,
+  } = useListArchiveConfirm({ dialogTestId: 'shopping-lists.detail.mark-done-dialog' });
   const {
     confirmDelete: confirmListDelete,
     dialog: deleteListDialog,
@@ -353,6 +357,13 @@ function ShoppingListDetailRoute() {
     }
     void confirmListDelete(shoppingList);
   }, [confirmListDelete, shoppingList]);
+
+  const handleMarkListDone = useCallback(() => {
+    if (!shoppingList) {
+      return;
+    }
+    void confirmMarkDone(shoppingList);
+  }, [confirmMarkDone, shoppingList]);
 
   // Track line-level mutations so cards can disable actions while in flight.
   const updatePendingLine = useCallback((lineId: number, isPending: boolean) => {
@@ -776,6 +787,8 @@ function ShoppingListDetailRoute() {
     isUpdating: updateMetadataMutation.isPending,
     onDeleteList: handleDeleteList,
     isDeletingList,
+    onMarkDone: handleMarkListDone,
+    isMarkingDone,
     overviewSearchTerm: search.originSearch ?? '',
     onUnlinkKit: detailIsCompleted ? undefined : handleUnlinkRequest,
     unlinkingLinkId,

@@ -6,6 +6,8 @@ export interface DetailHeaderProps {
   isUpdating: boolean;
   onDeleteList?: () => void;
   isDeletingList?: boolean;
+  onMarkDone?: () => void;
+  isMarkingDone?: boolean;
   overviewSearchTerm?: string;
   onUnlinkKit?: (link: ShoppingListKitLink) => void;
   unlinkingLinkId?: number | null;

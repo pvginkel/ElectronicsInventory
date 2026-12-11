@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test';
 import { test } from '../../support/fixtures';
-import { waitForListLoading, waitForUiState } from '../../support/helpers';
+import { waitForListLoading, waitForUiState, waitTestEvent } from '../../support/helpers';
 import type { PartKitReservationsResponseSchema_d12d9a5 } from '@/lib/api/generated/hooks';
+import type { FormTestEvent, ListLoadingTestEvent } from '@/lib/test/test-events';
 
 test.describe('Shopping List Detail', () => {
   test('detail header surfaces linked kit chips', async ({ shoppingLists, kits, testData, apiClient }) => {
@@ -79,6 +80,98 @@ test.describe('Shopping List Detail', () => {
 
     // Completed boards should not show the skeleton column (no adding sellers)
     await expect(shoppingLists.kanbanSkeletonColumn).toHaveCount(0);
+
+    // Completing is one-way: the header no longer offers it
+    await expect(shoppingLists.detailMarkDoneButton).toHaveCount(0);
+  });
+
+  test('marks an active list as completed from the board header', async ({ shoppingLists, testData, toastHelper }) => {
+    const seller = await testData.sellers.create({ overrides: { name: testData.sellers.randomSellerName() } });
+    const { part } = await testData.parts.create({ overrides: { description: 'Mark Completed Part' } });
+
+    const list = await testData.shoppingLists.createWithLines({
+      listOverrides: { name: testData.shoppingLists.randomName('Mark Completed') },
+      lines: [{ partKey: part.key, needed: 3, sellerId: seller.id }],
+    });
+    await testData.shoppingLists.createSellerGroup(list.id, seller.id);
+
+    const event = await shoppingLists.gotoKanban(list.id);
+    expect(event.metadata?.status).toBe('active');
+    await expect(shoppingLists.kanbanSkeletonColumn).toBeVisible();
+
+    const page = shoppingLists.playwrightPage;
+    const markDoneSubmit = waitTestEvent<FormTestEvent>(
+      page,
+      'form',
+      evt => evt.formId === 'ShoppingListStatus:markDone' && evt.phase === 'submit',
+    );
+    const markDoneSuccess = waitTestEvent<FormTestEvent>(
+      page,
+      'form',
+      evt => evt.formId === 'ShoppingListStatus:markDone' && evt.phase === 'success',
+    );
+    // The mutation invalidates the detail query; the board reloads as completed without a navigation
+    const boardReloadedAsDone = waitTestEvent<ListLoadingTestEvent>(
+      page,
+      'list_loading',
+      evt => evt.scope === 'shoppingLists.kanban' && evt.phase === 'ready' && evt.metadata?.status === 'done',
+    );
+
+    await shoppingLists.markListDone();
+
+    const [submitEvent, successEvent, readyEvent] = await Promise.all([
+      markDoneSubmit,
+      markDoneSuccess,
+      boardReloadedAsDone,
+    ]);
+    expect(submitEvent.fields).toMatchObject({ listId: list.id, status: 'done' });
+    expect(successEvent.fields).toMatchObject({ listId: list.id, status: 'done' });
+    expect(readyEvent.metadata).toMatchObject({ status: 'done', view: 'completed' });
+
+    await toastHelper.expectSuccessToast(new RegExp(`Marked shopping list "${list.name}" as Completed`, 'i'));
+    await toastHelper.dismissToast({ all: true });
+
+    // Backend state is the source of truth
+    const detail = await testData.shoppingLists.getDetail(list.id);
+    expect(detail.status).toBe('done');
+
+    // The page stays on the board and re-renders read-only
+    await expect(shoppingLists.detailMarkDoneDialog).toHaveCount(0);
+    await expect(shoppingLists.kanbanBoard).toBeVisible();
+    await shoppingLists.expectStatus(/Completed/i);
+    await expect(shoppingLists.detailMarkDoneButton).toHaveCount(0);
+    await expect(page.getByTestId('shopping-lists.detail.header.edit')).toBeDisabled();
+    await expect(shoppingLists.kanbanSkeletonColumn).toHaveCount(0);
+  });
+
+  test('cancelling the mark-completed dialog keeps the list active', async ({ shoppingLists, testData }) => {
+    const list = await testData.shoppingLists.create({
+      name: testData.shoppingLists.randomName('Mark Completed Cancel'),
+      description: null,
+    });
+
+    await shoppingLists.gotoKanban(list.id);
+
+    const page = shoppingLists.playwrightPage;
+    const markDoneOpen = waitTestEvent<FormTestEvent>(
+      page,
+      'form',
+      evt => evt.formId === 'ShoppingListStatus:markDone' && evt.phase === 'open',
+    );
+
+    await shoppingLists.openMarkDoneDialog();
+    const openEvent = await markDoneOpen;
+    expect(openEvent.fields).toMatchObject({ listId: list.id, status: 'done' });
+    await expect(shoppingLists.detailMarkDoneDialog).toContainText(list.name);
+    await expect(shoppingLists.detailMarkDoneDialog).toContainText(/irreversible/i);
+
+    await shoppingLists.detailMarkDoneDialog.getByRole('button', { name: /cancel/i }).click();
+    await expect(shoppingLists.detailMarkDoneDialog).toHaveCount(0);
+
+    await expect(shoppingLists.detailMarkDoneButton).toBeVisible();
+    await shoppingLists.expectStatus(/Active/i);
+    const detail = await testData.shoppingLists.getDetail(list.id);
+    expect(detail.status).toBe('active');
   });
 });
 

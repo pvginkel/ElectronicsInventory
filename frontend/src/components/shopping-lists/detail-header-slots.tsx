@@ -12,7 +12,11 @@ import { useToast } from '@/hooks/use-toast';
 import { useListLoadingInstrumentation } from '@/lib/test/query-instrumentation';
 import { useGetShoppingListsKitsByListId } from '@/lib/api/generated/hooks';
 import { Gate } from '@/components/auth/gate';
-import { putShoppingListsByListIdRole, deleteShoppingListsByListIdRole } from '@/lib/api/generated/roles';
+import {
+  putShoppingListsByListIdRole,
+  putShoppingListsStatusByListIdRole,
+  deleteShoppingListsByListIdRole,
+} from '@/lib/api/generated/roles';
 import { mapShoppingListKitLinks } from '@/types/shopping-lists';
 import { KitLinkChip } from '@/components/kits/kit-link-chip';
 import type { ShoppingListDetail } from '@/types/shopping-lists';
@@ -59,6 +63,8 @@ export function useShoppingListDetailHeaderSlots({
   isUpdating,
   onDeleteList,
   isDeletingList,
+  onMarkDone,
+  isMarkingDone,
   overviewSearchTerm = '',
   onUnlinkKit,
   unlinkingLinkId,
@@ -273,6 +279,20 @@ export function useShoppingListDetailHeaderSlots({
     ) : null,
     actions: (
       <div className="flex flex-wrap gap-2">
+        {/* Completing is one-way: the action only exists while the list is active */}
+        {onMarkDone && !isCompleted && (
+          <Gate requires={putShoppingListsStatusByListIdRole}>
+            <Button
+              variant="outline"
+              onClick={onMarkDone}
+              loading={isMarkingDone}
+              disabled={isMarkingDone || isDeletingList}
+              data-testid="shopping-lists.detail.header.mark-done"
+            >
+              Complete List
+            </Button>
+          </Gate>
+        )}
         <Gate requires={putShoppingListsByListIdRole}>
           <Button
             variant="outline"

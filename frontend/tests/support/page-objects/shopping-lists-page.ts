@@ -341,18 +341,27 @@ export class ShoppingListsPage extends BasePage {
     return this.readyGroupBySeller(seller).getByRole('button', { name: /edit group/i });
   }
 
-  get readyMarkDoneButton(): Locator {
-    return this.page.getByTestId('shopping-lists.ready.toolbar.mark-done');
+  /** The board header's "Complete List" action (active lists only). */
+  get detailMarkDoneButton(): Locator {
+    return this.page.getByTestId('shopping-lists.detail.header.mark-done');
   }
 
-  async markListDoneFromReady(): Promise<void> {
-    const markDoneButton = this.readyMarkDoneButton;
-    await expect(markDoneButton).toBeVisible();
-    await markDoneButton.click();
+  /** The confirm dialog opened by the "Complete List" action. */
+  get detailMarkDoneDialog(): Locator {
+    return this.page.getByTestId('shopping-lists.detail.mark-done-dialog');
+  }
 
-    const confirmDialog = this.page.getByTestId('shopping-lists.ready.archive-dialog');
-    await expect(confirmDialog).toBeVisible();
-    await confirmDialog.getByRole('button', { name: /complete list|mark as completed/i }).click();
+  /** Open the mark-done confirm dialog from the board header. */
+  async openMarkDoneDialog(): Promise<void> {
+    await expect(this.detailMarkDoneButton).toBeVisible();
+    await this.detailMarkDoneButton.click();
+    await expect(this.detailMarkDoneDialog).toBeVisible();
+  }
+
+  /** Mark the open list as completed through the header action and its confirm dialog. */
+  async markListDone(): Promise<void> {
+    await this.openMarkDoneDialog();
+    await this.detailMarkDoneDialog.getByRole('button', { name: /mark as completed/i }).click();
   }
 
   async addLine(options: {
